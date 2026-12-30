@@ -1,0 +1,14 @@
+/build*/
+/dist/
+/.venv/
+/serate
+/check-serate
+*.exe
+*.dll
+*.lib
+*.so
+*.dylib
+*.a
+*.obj
+*.o
+__pycache__/
