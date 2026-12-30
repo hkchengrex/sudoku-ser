@@ -1,14 +1,18 @@
-# sudoku-ser
+# sudoku-ser — 205× faster than Java serate on 2,061 puzzles
 
 Compute Sudoku Explainer Ratings (SER) for classic 9×9 puzzles using the
-1.2.1.3 rules. The [`serate` command](#rating-puzzles), [Python bindings](#python)
-and [C library](#c-library) share one native scorer. No Java or external solver
-is required.
+1.2.1.3 rules. Use the [command line](#rating-puzzles), [Python](#python)
+or the [C library](#c-library).
+
+On Windows x64, the C command rated 2,061 puzzles in **1.002 seconds**
+versus **205.10 seconds** for Java. All SER, pearl and diamond scores matched.
+Times are medians of three fresh runs per command, including startup and
+piped input and output. Java used one active processor and serial GC.
 
 ## Build and run
 
-Use a 64-bit GCC or Clang-compatible compiler with C11, 128-bit integers
-and vector extensions. The command and library build without Python.
+Use 64-bit GCC or Clang with C11, 128-bit integers and vector extensions.
+Avoid fast math because the scorer compares unrounded difficulties.
 
 ```sh
 cc -std=c11 -O3 serate.c main.c -o serate
@@ -16,18 +20,16 @@ cc -std=c11 -O3 serate.c main.c -o serate
 # 9.7/1.2/1.2
 ```
 
-On Windows, run `.\serate.exe --man` from the x64 bundle. The executable
-works on its own. The bundle also includes `serate.dll` and `serate.lib`.
-To build both with Zig, define `SERATE_BUILD` only for the DLL.
+On Windows, run `.\serate.exe --man` from the x64 bundle or build with Zig.
+Define `SERATE_BUILD` only for the DLL.
 
 ```powershell
 zig cc -std=c11 -O3 serate.c main.c -o serate.exe
 zig cc -std=c11 -O3 -DSERATE_BUILD -shared serate.c -o serate.dll
 ```
 
-CMake builds the command, library and [tests](tests/README.md#release-checks).
-Add `-DBUILD_SHARED_LIBS=ON` for a shared library. Avoid fast math because
-the scorer compares unrounded difficulties.
+CMake builds the command, library and [tests](https://github.com/hkchengrex/sudoku-ser/blob/main/tests/README.md#release-checks).
+Add `-DBUILD_SHARED_LIBS=ON` for a shared library.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -37,13 +39,10 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## Python
 
-The `sudoku-ser` package provides the `serate` module for Python 3.10 or
-newer. Install a wheel for your platform with
-`python -m pip install path/to/package.whl`, using the actual wheel path.
-The wheel bundles the native library and needs no compiler or NumPy.
-
-To build from source, run `python -m pip install .` in this directory.
-On Windows with Ninja and Zig on PATH, use PowerShell.
+Install `sudoku-ser` on Python 3.10+ from a platform wheel with
+`python -m pip install path/to/package.whl` or from source with
+`python -m pip install .`. On Windows, a source build with Zig and Ninja
+uses these PowerShell settings.
 
 ```powershell
 $env:CMAKE_GENERATOR = "Ninja"
@@ -77,85 +76,63 @@ Both exceptions subclass `ValueError`.
 
 ## Rating puzzles
 
-Supply a puzzle as an argument or put one puzzle on each input line.
-The first 81 characters are the cells in row order. Use ASCII digits 1–9
-for clues and `.` or `0` for blanks. Other non-digit characters also count
-as blanks. Lines shorter than 81 characters are skipped. Suffixes such as
-a puzzle ID are preserved by `%g`.
+Pass a puzzle as an argument or provide one per line. The first 81 characters
+give the cells in row order. Use 1–9 for clues and `.` or `0` for blanks.
+The CLI treats other characters as blanks and skips short lines.
 
 ```sh
 ./serate --input=puzzles.txt --output=ratings.txt --format='%n %g %r/%p/%d'
-./serate -i - -f '%r' < puzzles.txt
+./serate -f '%r' < puzzles.txt
 ```
 
-The default output is `%r/%p/%d`. Each number is a difficulty on the
-Sudoku Explainer scale, printed to one decimal place.
+The default output is `%r/%p/%d`. For example, `9.7/1.2/1.2` means that
+the first step placed a digit at difficulty 1.2 and a later step reached 9.7.
 
 | Field | Meaning |
 | --- | --- |
-| `%r` | SER, the maximum rating of any deduction in the solve |
-| `%p` | Pearl, the maximum through the first placement, including that placement |
-| `%d` | Diamond, the rating of the first deduction, which may eliminate candidates |
-| `%g` | Original input line |
+| `%r` | SER, the highest difficulty in the solve |
+| `%p` | Pearl, the highest difficulty through the first placement |
+| `%d` | Diamond, the difficulty of the first deduction |
+| `%g` | Original input line including any suffix |
 | `%n` | Puzzle number starting at 1 |
-| `%e` | Time spent rating this puzzle |
+| `%e` | Elapsed time |
 | `%%` | Literal percent sign |
 
-For example, `9.7/1.2/1.2` means that the first step placed a digit at
-difficulty 1.2. A later deduction reached 9.7.
+Use `--pearl` to stop when a later step exceeds the pearl. `--diamond`
+also stops when the pearl would exceed the diamond. Run `serate --man`
+for all options.
 
-| Option | Behavior |
-| --- | --- |
-| `-i`, `--input`, `--in` | Read a file or `-` for standard input. Without operands, read standard input. |
-| `-o`, `--output`, `--out` | Write a file or `-` for standard output. Flush after each result. |
-| `-f`, `--format` | Select the output fields. |
-| `-p`, `--pearl` | Stop if a later deduction exceeds the pearl. |
-| `-d`, `--diamond` | Also stop if the pearl would exceed the diamond. |
-| `-m`, `--man`, `--help` | Print text help. |
-| `-h`, `--html` | Print HTML help. |
-| `-V`, `--version` | Print the compatible rule version, `1.2.1.3`. |
-
-For a unique puzzle, 20.0 means a filter rejected it or the rules were
-exhausted. Ambiguous grids return `20.0/0.0/0.0`. Both contradictory and completed grids return
-`0.0/0.0/0.0`. Contradictions also produce a diagnostic and a nonzero
+A filter rejection or exhausted rules yield a rating of 20.0. Ambiguous
+grids return `20.0/0.0/0.0`. Completed and contradictory grids both return
+`0.0/0.0/0.0`. A contradiction also produces a diagnostic and a nonzero
 exit status. Processing continues with the next grid.
 
 ## C library
 
-Include [serate.h](serate.h) and compile [serate.c](serate.c) or link
-`serate_lib`. Each puzzle is 81 numeric bytes, with 0 for a blank.
-Scores in the API are **integer tenths**. For instance, 97 represents 9.7.
+Include [serate.h](https://github.com/hkchengrex/sudoku-ser/blob/main/serate.h) and compile
+`serate.c` or link the CMake target `serate_lib`. Pass 81 numeric bytes
+per grid, with 0 for a blank. Scores are **integer tenths** (97 means 9.7).
 
 ```c
 #include "serate.h"
 
 int rate_puzzle(const uint8_t puzzle[81]) {
     SerRating scores;
-    int result = ser_score(puzzle, SER_FULL, &scores);
-    if (result < 0 || result == SER_UNSOLVED) return result;
-    return scores.rating;  // scores.pearl and scores.diamond are available too
+    return ser_score(puzzle, SER_FULL, &scores);
 }
 ```
 
-- `ser_score` checks uniqueness and reports all three ratings. Select
-  `SER_FULL`, `SER_PEARL` or `SER_DIAMOND`.
-- `ser_rate` checks and rates a contiguous array of boards. The caller
-  supplies one output `int` per board. A failed board has its own error code.
-- `ser_rate_unique` is the same batch operation for a caller that has
-  **already proved every puzzle uniquely solvable**. The uniqueness rules
-  assume this precondition. Use the checked entry points for external input.
-- `ser_trace` returns the full rating and writes the ordered decisions to
-  a caller-owned array of `SER_TRACE_CAPACITY` integers. Each record begins
-  with rating, placement, chain length, sort key and elimination count,
-  followed by that many eliminations. A zero rating ends the stream.
-  A placement of zero denotes elimination only. For any nonzero ID,
+- `ser_score` checks uniqueness and fills `rating`, `pearl` and `diamond`.
+  Select `SER_FULL`, `SER_PEARL` or `SER_DIAMOND`.
+- `ser_rate` takes contiguous boards and writes one rating or error per board.
+  Use `ser_rate_unique` only when every puzzle is already proven unique.
+- `ser_trace` writes the ordered deductions to an array of `SER_TRACE_CAPACITY`
+  integers. Each record contains rating, placement, chain length, sort key,
+  elimination count and elimination IDs. A zero rating ends the stream.
+  A zero placement means elimination only. For any nonzero ID,
   `(id - 1) / 9` gives the zero-based cell and `(id - 1) % 9 + 1` the digit.
 
-Negative results distinguish bad input, ambiguity, a short trace buffer,
-an inconsistent deduction and allocation failure. See [the header](serate.h)
-for the constants. Entry points are thread-safe. Tables initialize once,
-and search memory belongs to the call. For parallel batches, split the rows
-across workers. No worker shares a mutable search graph.
+Negative results are error codes. All entry points are thread-safe.
 
 ## Scoring
 
@@ -163,7 +140,7 @@ The scorer follows the reference technique order through all five advanced
 chain stages. It processes simultaneous eliminations in cell and digit
 order for reproducible results. Java’s traversal order can differ, which
 can change proof lengths and break ties differently. See the
-[validation summary](tests/README.md#historical-validation).
+[validation summary](https://github.com/hkchengrex/sudoku-ser/blob/main/tests/README.md#historical-validation).
 
 ## Attribution
 
@@ -172,4 +149,4 @@ We reimplemented the rating rules of Nicolas Juillerat’s
 Fowler’s `serate` in C. We compared scores and deductions against the Java
 implementation at [commit `729c00e`](https://github.com/1to9only/SudokuExplainer/commit/729c00e3dc4514d40f5fbaec616e1e8dfea286e7).
 
-[MIT license](LICENSE)
+[MIT license](https://github.com/hkchengrex/sudoku-ser/blob/main/LICENSE)
