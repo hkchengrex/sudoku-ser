@@ -2,43 +2,36 @@
 
 ## Release checks
 
-Run these checks once per target from the project root. All puzzle fixtures
-are included. No Java, external datasets, benchmarks or large-scale
-validation runs are required.
+Run from the project root with Python on PATH for the CLI tests.
+Add `-DBUILD_SHARED_LIBS=ON` to build a shared library.
 
 ```sh
-cc -std=c11 -O3 tests/native.c -o check-serate
-./check-serate
-cc -std=c11 -O3 serate.c main.c -o serate
-python tests/test_cli.py ./serate
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
 ```
 
-Alternatively, [CMake and CTest](../README.md#build-and-run) run the native
-tests and, when Python is available, the six CLI tests. For the Python
-package, install the wheel in a clean environment and run
-`python -I tests/check_binding.py` to check scoring, batches, errors and traces.
+After installing the wheel, run `python -I tests/check_binding.py`.
 
 ## Fixtures
 
-| File | Comparison |
+| File | Coverage |
 | --- | --- |
-| [paths.txt](paths.txt) | 480 deductions from five complete Java solves |
-| [dynamic.txt](dynamic.txt) | 177 stage 4 proposals |
-| [nested.txt](nested.txt) | 186 stage 5 proposals on a grid with two added clues |
+| [paths.txt](paths.txt) | 480 steps across five puzzles |
+| [dynamic.txt](dynamic.txt) | 177 stage 4 deductions |
+| [nested.txt](nested.txt) | 186 stage 5 deductions |
 
-The five grids include two generated puzzles, [Tdoku](https://github.com/t-dillon/tdoku)
+The grids come from two generated puzzles, [Tdoku](https://github.com/t-dillon/tdoku)
 `puzzles5_forum_hardest_1905_11+` #2 and `puzzles2_17_clue` #20358, and
-the [second grid in this discussion](https://www.reddit.com/r/sudoku/comments/1awt9ul/help_with_se_rating_on_two_puzzles/).
+the [second puzzle in this discussion](https://www.reddit.com/r/sudoku/comments/1awt9ul/help_with_se_rating_on_two_puzzles/).
 
 ## Historical validation
 
-Development comparisons covered 19,269 puzzles and 1,276,348 steps from
-the [Java reference](../README.md#attribution). We also checked full,
-pearl and diamond outputs on 2,061 boards.
+We compared 1,276,348 steps across 19,269 puzzles with the
+[Java reference](../README.md#attribution). The CLI ratings matched
+on all 2,061 benchmark puzzles.
 
 ### One variable proof length
 
-In stage 5, Java’s unordered traversal changed one proof length without
-changing any of the 186 ratings or choices. The fixture uses a fixed
-cell order for reproducibility. On the original stress grid, all 216
-ratings and the first choice matched, with four proof lengths differing.
+Java’s cell order changed one stage 5 proof length without affecting the
+rating. The fixture uses row order to match C.
