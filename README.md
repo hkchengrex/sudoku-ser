@@ -1,12 +1,44 @@
 # Sudoku Explainer Ratings in C
 
-Rate classic 9×9 puzzles with Sudoku Explainer 1.2.1.3 rules from the
-[command line](#build-and-run), [Python](#python) or [C](#c-library).
+Rate classic 9×9 puzzles with Sudoku Explainer 1.2.1.3 rules in
+[Python](#python), on the [command line](#command-line) or in [C](#c-library).
 
 **205× faster than Java `serate`** on 2,061 puzzles with identical ratings.
 On Windows x64, C took 1.002 seconds and Java took 205.10 seconds.
 
-## Build and run
+## Python
+
+Install from [PyPI](https://pypi.org/project/sudoku-ser/) with Python 3.10+.
+
+```sh
+pip install sudoku-ser
+```
+
+```python
+import serate
+
+puzzle = "000010006000050790800603004080000031003008007000400000514000000000000503600001000"
+print(serate.score(puzzle))         # Rating(rating=9.7, pearl=1.2, diamond=1.2)
+print(serate.rate_many([puzzle]))   # [9.7]
+steps = serate.trace(puzzle).steps
+```
+
+Pass a puzzle string or 81 numeric bytes. Invalid grids raise
+`serate.InvalidPuzzle` and multiple solutions raise `serate.AmbiguousPuzzle`.
+Use `assume_unique=True` with `rate_many` only for grids already proven unique.
+
+### Build from source
+
+Run `python -m pip install .` from the repository root. On Windows with Zig
+and Ninja, use PowerShell.
+
+```powershell
+$env:CMAKE_GENERATOR = "Ninja"
+$env:CC = "zig cc -mcpu=baseline"
+python -m pip install .
+```
+
+## Command line
 
 Use 64-bit GCC or Clang with 128-bit integers and vector extensions.
 Avoid `-ffast-math` because it can change ratings.
@@ -46,32 +78,6 @@ Use `serate.exe` from the x64 bundle or build with Zig.
 ```powershell
 zig cc -std=c11 -O3 serate.c main.c -o serate.exe
 zig cc -std=c11 -O3 -DSERATE_BUILD -shared serate.c -o serate.dll
-```
-
-## Python
-
-With Python 3.10+, run `python -m pip install .` from the source directory
-or `python -m pip install path/to/package.whl` for a prebuilt wheel.
-
-```python
-import serate
-
-puzzle = "000010006000050790800603004080000031003008007000400000514000000000000503600001000"
-print(serate.score(puzzle))         # Rating(rating=9.7, pearl=1.2, diamond=1.2)
-print(serate.rate_many([puzzle]))   # [9.7]
-steps = serate.trace(puzzle).steps
-```
-
-Pass a puzzle string or 81 numeric bytes. Invalid grids raise
-`serate.InvalidPuzzle` and multiple solutions raise `serate.AmbiguousPuzzle`.
-Use `assume_unique=True` with `rate_many` only for grids already proven unique.
-
-For a Windows source build with Zig and Ninja, use PowerShell.
-
-```powershell
-$env:CMAKE_GENERATOR = "Ninja"
-$env:CC = "zig cc -mcpu=baseline"
-python -m pip install .
 ```
 
 ## C library
